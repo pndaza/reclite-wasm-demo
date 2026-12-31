@@ -19,6 +19,7 @@
   <button id="sample2" class="btn ghost">နမူနာ ၂ (မြန်မာ)</button>
   <button id="run" class="btn primary" disabled>OCR ဖတ်ရန်</button>
   <button id="copy" class="btn ghost" disabled>စာသား ကူးရန်</button>
+  <button id="clear" class="btn ghost" disabled>ရှင်းရန်</button>
   <span id="status">model တွေ load လုပ်နေပါသည်…</span>
 </div>
 
@@ -34,10 +35,12 @@
     <div id="timing"></div>
   </section>
   <section class="pane">
-    <h2>စာကြောင်းများ</h2>
+    <div class="tabs" role="tablist">
+      <button id="tab-lines" class="tab active" role="tab">စာကြောင်းများ</button>
+      <button id="tab-text" class="tab" role="tab">စာသား</button>
+    </div>
     <ol id="lines"></ol>
-    <h2>စာသား</h2>
-    <textarea id="text" rows="14" readonly placeholder="OCR ရလာဒ် ဒီနေရာမှာ ပေါ်ပါမယ်"></textarea>
+    <textarea id="text" rows="14" readonly placeholder="OCR ရလာဒ် ဒီနေရာမှာ ပေါ်ပါမယ်" hidden></textarea>
   </section>
 </main>
 

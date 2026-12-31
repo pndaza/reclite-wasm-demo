@@ -17,6 +17,11 @@ main { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; padding:0 24px 1
 @media (max-width:900px){ main{ grid-template-columns:1fr; } }
 .pane { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
 .pane h2 { font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+.tabs { display:flex; gap:6px; margin-bottom:12px; border-bottom:1px solid var(--line); }
+.tab { background:none; border:none; border-bottom:2px solid transparent; color:var(--muted);
+  padding:6px 12px; cursor:pointer; font:inherit; font-weight:600; }
+.tab:hover { color:var(--text); }
+.tab.active { color:var(--accent); border-bottom-color:var(--accent); }
 #drop { border:1.5px dashed var(--line); border-radius:10px; min-height:320px;
   display:flex; align-items:center; justify-content:center; text-align:center; color:var(--muted); }
 #drop.over { border-color:var(--accent); }

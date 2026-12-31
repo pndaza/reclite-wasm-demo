@@ -142,7 +142,20 @@ async function setImage(blob) {
   $("overlay").innerHTML = ""; $("lines").innerHTML = ""; $("text").value = "";
   $("timing").textContent = `${bitmap.width}×${bitmap.height}px`;
   $("run").disabled = !detSession;
+  $("clear").disabled = false;
   if (detSession) runOcr();
+}
+
+function clearAll() {
+  bitmap = null;
+  $("img").removeAttribute("src");
+  $("stage").hidden = true;
+  $("drop").querySelector("p").hidden = false;
+  $("overlay").innerHTML = ""; $("lines").innerHTML = ""; $("text").value = "";
+  $("timing").textContent = "";
+  $("file").value = "";
+  $("run").disabled = true; $("copy").disabled = true; $("clear").disabled = true;
+  status(detSession ? "အဆင်သင့်" : "model တွေ load လုပ်နေပါသည်…");
 }
 
 $("file").onchange = (e) => e.target.files[0] && setImage(e.target.files[0]);
@@ -150,6 +163,15 @@ const loadSample = (name) => fetch(name).then((r) => r.blob()).then(setImage);
 $("sample").onclick = () => loadSample("sample.png");
 $("sample2").onclick = () => loadSample("sample2.png");
 $("run").onclick = runOcr;
+$("clear").onclick = clearAll;
+const showTab = (which) => {
+  $("tab-lines").classList.toggle("active", which === "lines");
+  $("tab-text").classList.toggle("active", which === "text");
+  $("lines").hidden = which !== "lines";
+  $("text").hidden = which !== "text";
+};
+$("tab-lines").onclick = () => showTab("lines");
+$("tab-text").onclick = () => showTab("text");
 $("copy").onclick = () => navigator.clipboard.writeText($("text").value)
   .then(() => status("ကူးပြီးပါပြီ"));
 const drop = $("drop");
