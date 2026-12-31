@@ -44,8 +44,10 @@ Offline သုံးချင်ရင် `ort.min.js` နဲ့ `.wasm` ဖိ�
 | `pipeline.js` | pure logic: det decode, reading order, CTC decode |
 | `test_pipeline.mjs` | Node test (`node test_pipeline.mjs`) |
 | `models/` | det.onnx, rec.onnx, charset.json (182 classes) |
-| `sample.png` | နမူနာ Pali page (GT-10 ထဲက တစ်မျက်နှာ) |
+| `sample.png` | နမူနာ ၁ — Pali page (`pali_myanmar_01`, GT-10) |
+| `sample2.png` | နမူနာ ၂ — Myanmar page (`myanmar_02`, GT-10) |
 
+နမူနာ button နှစ်ခုလုံးက ပုံကို load လုပ်ပြီး OCR အလိုအလျောက် run ပါတယ်။
 JS det decode ကို Python `det_post.decode` နဲ့ sample page မှာ တိုက်စစ်ပြီးသားပါ —
 box 28 ခု အတိအကျ တူပါတယ်။
 

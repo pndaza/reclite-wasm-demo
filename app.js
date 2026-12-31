@@ -146,7 +146,9 @@ async function setImage(blob) {
 }
 
 $("file").onchange = (e) => e.target.files[0] && setImage(e.target.files[0]);
-$("sample").onclick = () => fetch("sample.png").then((r) => r.blob()).then(setImage);
+const loadSample = (name) => fetch(name).then((r) => r.blob()).then(setImage);
+$("sample").onclick = () => loadSample("sample.png");
+$("sample2").onclick = () => loadSample("sample2.png");
 $("run").onclick = runOcr;
 $("copy").onclick = () => navigator.clipboard.writeText($("text").value)
   .then(() => status("ကူးပြီးပါပြီ"));
