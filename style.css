@@ -24,7 +24,8 @@ main { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; padding:0 24px 1
 .tab:hover { color:var(--text); }
 .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
 #drop { border:1.5px dashed var(--line); border-radius:10px; min-height:320px; flex:1;
-  display:flex; align-items:center; justify-content:center; text-align:center; color:var(--muted); }
+  display:flex; align-items:flex-start; justify-content:center; text-align:center; color:var(--muted); }
+#drop > p { margin:auto; }
 #drop.over { border-color:var(--accent); }
 #stage { position:relative; width:100%; }
 #img { width:100%; display:block; border-radius:6px; background:#fff; }

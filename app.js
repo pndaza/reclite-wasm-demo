@@ -1,4 +1,4 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode } from "./pipeline.js?v=4";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode } from "./pipeline.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $("status").textContent = m; };
