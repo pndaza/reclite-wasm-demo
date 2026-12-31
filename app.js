@@ -1,4 +1,4 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=11";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=14";
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $("status").textContent = m; };
@@ -213,6 +213,7 @@ function render(lines) {
 async function setImage(blob) {
   bitmap = await createImageBitmap(blob);
   $("img").src = URL.createObjectURL(blob);
+  $("stage").style.aspectRatio = `${bitmap.width} / ${bitmap.height}`;
   $("stage").hidden = false;
   $("drop").querySelector("p").hidden = true;
   $("overlay").innerHTML = ""; $("lines").innerHTML = ""; $("text").value = "";
