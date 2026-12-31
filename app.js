@@ -184,3 +184,11 @@ drop.ondrop = (e) => {
 };
 
 loadModels().catch((e) => status("model load မရပါ: " + e.message));
+
+// PWA: cache models + app shell for offline use after the first visit.
+if ("serviceWorker" in navigator &&
+    (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js")
+    .then(() => { if (!bitmap) status("အဆင်သင့် · offline သုံးနိုင်ပါပြီ"); })
+    .catch(() => {});
+}

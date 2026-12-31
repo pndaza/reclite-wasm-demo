@@ -19,8 +19,18 @@ python3 -m http.server 8000
 
 `file://` နဲ့ တိုက်ရိုက် ဖွင့်လို့ မရပါ (model fetch + module CORS ကြောင့်ပါ)။
 onnxruntime-web ကို CDN (jsdelivr) က load လုပ်လို့ ပထမအကြိမ်မှာ internet လိုပါတယ်။
-Offline သုံးချင်ရင် `ort.min.js` နဲ့ `.wasm` ဖိုင်တွေကို download လုပ်ပြီး
-`index.html` ရဲ့ script src ကို local path ပြောင်းပါ။
+
+## PWA / Offline
+
+Service worker (`sw.js`) က ပထမအကြိမ် online ဖွင့်ပြီးရင် model တွေ
+(8.5 MB)၊ app file တွေ၊ sample ပုံတွေနဲ့ onnxruntime-web CDN file
+(`ort.min.js` + `.wasm`) တွေကို Cache Storage မှာ သိမ်းထားပါတယ်။
+နောက်အကြိမ်တွေမှာ download မလိုဘဲ **offline** အလုပ်လုပ်ပြီး
+`manifest.webmanifest` ကြောင့် phone/desktop မှာ install လုပ်လို့လည်း ရပါတယ်။
+
+Model သို့မဟုတ် app file ပြောင်းရင် `sw.js` ထဲက `CACHE_VERSION`
+(`likhita-v1`) ကို တိုးပေးပါ — မတိုးရင် returning visitor တွေက
+cache အဟောင်းပဲ ဆက်သုံးနေပါမယ်။
 
 ## Notes
 
@@ -46,6 +56,8 @@ Offline သုံးချင်ရင် `ort.min.js` နဲ့ `.wasm` ဖိ�
 | `models/` | det.onnx, rec.onnx, charset.json (182 classes) |
 | `sample.png` | နမူနာ ၁ — Pali page (`pali_myanmar_01`, GT-10) |
 | `sample2.png` | နမူနာ ၂ — Myanmar page (`myanmar_02`, GT-10) |
+| `sw.js` / `manifest.webmanifest` | PWA service worker + manifest (offline cache) |
+| `icon-192.png` / `icon-512.png` | PWA icons |
 
 နမူနာ button နှစ်ခုလုံးက ပုံကို load လုပ်ပြီး OCR အလိုအလျောက် run ပါတယ်။
 JS det decode ကို Python `det_post.decode` နဲ့ sample page မှာ တိုက်စစ်ပြီးသားပါ —
