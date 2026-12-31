@@ -1,4 +1,4 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=6";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $("status").textContent = m; };
@@ -171,7 +171,7 @@ async function runOcr() {
   $("timing").textContent =
     `det ${detMs.toFixed(0)} ms · rec ${recMs.toFixed(0)} ms (${boxes.length} lines, ${recBatches} batches, ${recEP}) · ` +
     `total ${(performance.now() - t0).toFixed(0)} ms`;
-  status("ပြီးပါပြီ");
+  status("");
   $("run").disabled = false;
   $("copy").disabled = lines.length === 0;
 }
