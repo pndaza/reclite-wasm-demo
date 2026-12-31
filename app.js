@@ -1,0 +1,162 @@
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode } from "./pipeline.js";
+
+const $ = (id) => document.getElementById(id);
+const status = (m) => { $("status").textContent = m; };
+
+let detSession, recSession, chars, bitmap = null;
+
+// WASM EP; numThreads > 1 needs COOP/COEP headers (crossOriginIsolated),
+// otherwise onnxruntime-web falls back to a single thread automatically.
+ort.env.wasm.numThreads = self.crossOriginIsolated
+  ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+
+async function loadModels() {
+  const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
+  [detSession, recSession, chars] = await Promise.all([
+    ort.InferenceSession.create("models/det.onnx", opts),
+    ort.InferenceSession.create("models/rec.onnx", opts),
+    fetch("models/charset.json").then((r) => r.json()).then((j) => j.characters),
+  ]);
+  status(`အဆင်သင့် (threads: ${ort.env.wasm.numThreads})`);
+  $("run").disabled = !bitmap;
+}
+
+function grayCanvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return [c, c.getContext("2d", { willReadFrequently: true })];
+}
+
+/** Detector: ink map (1 = ink) at long side 1024, white-padded to /32. */
+async function detect(bmp) {
+  const { scale, nw, nh, pw, ph } = detInputSize(bmp.width, bmp.height, 1024);
+  const [, ctx] = grayCanvas(nw, nh);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, nw, nh);
+  ctx.drawImage(bmp, 0, 0, nw, nh);
+  const px = ctx.getImageData(0, 0, nw, nh).data;
+  const input = new Float32Array(pw * ph); // 0 = white padding
+  for (let y = 0; y < nh; y++) {
+    for (let x = 0; x < nw; x++) {
+      const i = (y * nw + x) * 4;
+      const gray = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      input[y * pw + x] = 1 - gray / 255;
+    }
+  }
+  const t0 = performance.now();
+  const out = await detSession.run({
+    x: new ort.Tensor("float32", input, [1, 1, ph, pw]),
+  });
+  const ms = performance.now() - t0;
+  const o = out[Object.keys(out)[0]];
+  const [, , oh, ow] = o.dims;
+  const boxes = readingOrder(decodeDet(o.data, oh, ow)).map((b) => ({
+    x0: Math.max(0, b.x0 / scale), y0: Math.max(0, b.y0 / scale),
+    x1: Math.min(bmp.width, b.x1 / scale), y1: Math.min(bmp.height, b.y1 / scale),
+    score: b.score,
+  })).filter((b) => b.x1 - b.x0 >= 4 && b.y1 - b.y0 >= 4);
+  return { boxes, ms };
+}
+
+/** Recognizer: crop pad 4px, resize H=48 exact width, 1ch gray [-1,1]. */
+async function recognize(bmp, box) {
+  const pad = 4;
+  const x0 = Math.max(0, Math.floor(box.x0) - pad);
+  const y0 = Math.max(0, Math.floor(box.y0) - pad);
+  const x1 = Math.min(bmp.width, Math.ceil(box.x1) + pad);
+  const y1 = Math.min(bmp.height, Math.ceil(box.y1) + pad);
+  const cw = x1 - x0, ch = y1 - y0;
+  const w = recWidth(cw, ch);
+  const [, ctx] = grayCanvas(w, 48);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, 48);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, x0, y0, cw, ch, 0, 0, w, 48);
+  const px = ctx.getImageData(0, 0, w, 48).data;
+  const input = new Float32Array(w * 48);
+  for (let i = 0; i < w * 48; i++) {
+    const gray = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+    input[i] = gray / 127.5 - 1;
+  }
+  const out = await recSession.run({
+    x: new ort.Tensor("float32", input, [1, 1, 48, w]),
+  });
+  const o = out[Object.keys(out)[0]];
+  const dims = o.dims; // [1, T, 182]
+  return ctcDecode(o.data, dims[1], dims[2], chars, Math.ceil(w / 4));
+}
+
+async function runOcr() {
+  if (!bitmap || !detSession) return;
+  $("run").disabled = true;
+  status("စာကြောင်းခွဲနေပါသည်…");
+  const t0 = performance.now();
+  const { boxes, ms: detMs } = await detect(bitmap);
+  const lines = [];
+  const t1 = performance.now();
+  for (let i = 0; i < boxes.length; i++) {
+    status(`ဖတ်နေပါသည်… ${i + 1}/${boxes.length}`);
+    lines.push({ box: boxes[i], ...(await recognize(bitmap, boxes[i])) });
+  }
+  const recMs = performance.now() - t1;
+  render(lines);
+  $("timing").textContent =
+    `det ${detMs.toFixed(0)} ms · rec ${recMs.toFixed(0)} ms (${boxes.length} lines) · ` +
+    `total ${(performance.now() - t0).toFixed(0)} ms`;
+  status("ပြီးပါပြီ");
+  $("run").disabled = false;
+  $("copy").disabled = lines.length === 0;
+}
+
+function render(lines) {
+  const ov = $("overlay"), ol = $("lines");
+  ov.innerHTML = ""; ol.innerHTML = "";
+  const W = bitmap.width, H = bitmap.height;
+  lines.forEach((ln, i) => {
+    const d = document.createElement("div");
+    d.className = "box";
+    d.style.cssText = `left:${ln.box.x0 / W * 100}%;top:${ln.box.y0 / H * 100}%;` +
+      `width:${(ln.box.x1 - ln.box.x0) / W * 100}%;height:${(ln.box.y1 - ln.box.y0) / H * 100}%`;
+    d.innerHTML = `<i>${i + 1}</i>`;
+    d.title = ln.text;
+    const li = document.createElement("li");
+    li.textContent = ln.text || "(ဗလာ)";
+    const c = document.createElement("span");
+    c.className = "conf";
+    c.textContent = `${Math.round(ln.conf * 100)}%`;
+    li.appendChild(c);
+    const sel = () => {
+      document.querySelectorAll(".sel").forEach((e) => e.classList.remove("sel"));
+      d.classList.add("sel"); li.classList.add("sel");
+    };
+    d.onclick = sel; li.onclick = sel;
+    ov.appendChild(d); ol.appendChild(li);
+  });
+  $("text").value = lines.map((l) => l.text).join("\n");
+}
+
+async function setImage(blob) {
+  bitmap = await createImageBitmap(blob);
+  $("img").src = URL.createObjectURL(blob);
+  $("stage").hidden = false;
+  $("drop").querySelector("p").hidden = true;
+  $("overlay").innerHTML = ""; $("lines").innerHTML = ""; $("text").value = "";
+  $("timing").textContent = `${bitmap.width}×${bitmap.height}px`;
+  $("run").disabled = !detSession;
+  if (detSession) runOcr();
+}
+
+$("file").onchange = (e) => e.target.files[0] && setImage(e.target.files[0]);
+$("sample").onclick = () => fetch("sample.png").then((r) => r.blob()).then(setImage);
+$("run").onclick = runOcr;
+$("copy").onclick = () => navigator.clipboard.writeText($("text").value)
+  .then(() => status("ကူးပြီးပါပြီ"));
+const drop = $("drop");
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => {
+  e.preventDefault(); drop.classList.remove("over");
+  const f = e.dataTransfer.files[0];
+  if (f) setImage(f);
+};
+
+loadModels().catch((e) => status("model load မရပါ: " + e.message));

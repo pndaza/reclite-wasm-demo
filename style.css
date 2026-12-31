@@ -1,0 +1,37 @@
+:root { color-scheme: dark; --bg:#101418; --panel:#131920; --line:#26303c;
+  --text:#e6edf3; --muted:#8b98a5; --accent:#4f9cf9; --ok:#3fb68b; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text);
+  font:15px/1.6 system-ui, "Noto Sans Myanmar", sans-serif; }
+header { padding:20px 24px 4px; }
+header h1 { margin:0; font-size:24px; } header h1 span { color:var(--accent); font-size:16px; }
+header p { margin:4px 0 0; color:var(--muted); }
+.toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:14px 24px; }
+.btn { background:var(--panel); border:1px solid var(--line); color:var(--text);
+  padding:7px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+.btn:hover:not(:disabled) { border-color:var(--accent); }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+.btn:disabled { opacity:.45; cursor:default; }
+#status { color:var(--muted); }
+main { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; padding:0 24px 16px; }
+@media (max-width:900px){ main{ grid-template-columns:1fr; } }
+.pane { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+.pane h2 { font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+#drop { border:1.5px dashed var(--line); border-radius:10px; min-height:320px;
+  display:flex; align-items:center; justify-content:center; text-align:center; color:var(--muted); }
+#drop.over { border-color:var(--accent); }
+#stage { position:relative; width:100%; }
+#img { width:100%; display:block; border-radius:6px; background:#fff; }
+#overlay { position:absolute; inset:0; }
+.box { position:absolute; border:1.5px solid var(--ok); border-radius:2px; cursor:pointer; }
+.box:hover, .box.sel { border-color:var(--accent); background:rgba(79,156,249,.15); }
+.box i { position:absolute; left:-1px; top:-1px; background:var(--ok); color:#fff;
+  font:10px/1.4 system-ui; font-style:normal; padding:0 4px; border-radius:2px; }
+#timing { color:var(--muted); margin-top:10px; font-variant-numeric:tabular-nums; }
+#lines { margin:0 0 16px; padding-left:26px; max-height:46vh; overflow:auto; }
+#lines li { padding:2px 6px; border-radius:6px; cursor:pointer; }
+#lines li:hover, #lines li.sel { background:rgba(79,156,249,.15); }
+#lines .conf { color:var(--muted); font-size:12px; margin-left:8px; }
+textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line);
+  border-radius:8px; padding:10px; font:inherit; resize:vertical; }
+footer { padding:0 24px 20px; color:var(--muted); font-size:13px; }

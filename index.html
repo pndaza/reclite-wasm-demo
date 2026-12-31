@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>လိခိတ WASM Demo — Indra Tiny + RecLite</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>လိခိတ <span>WASM Demo</span></h1>
+  <p>Indra Tiny detector (112 KB) + RecLite recognizer (2.16M) · browser ထဲမှာပဲ run ပါတယ်၊ ပုံ upload မလုပ်ပါ</p>
+</header>
+
+<div class="toolbar">
+  <label class="btn">ပုံဖွင့်ရန်<input id="file" type="file" accept="image/*" hidden></label>
+  <button id="sample" class="btn ghost">နမူနာပုံ</button>
+  <button id="run" class="btn primary" disabled>OCR ဖတ်ရန်</button>
+  <button id="copy" class="btn ghost" disabled>စာသား ကူးရန်</button>
+  <span id="status">model တွေ load လုပ်နေပါသည်…</span>
+</div>
+
+<main>
+  <section class="pane">
+    <div id="drop">
+      <p>ပုံကို ဒီနေရာမှာ ဆွဲချပါ<br><small>drag &amp; drop a page image</small></p>
+      <div id="stage" hidden>
+        <img id="img" alt="page">
+        <div id="overlay"></div>
+      </div>
+    </div>
+    <div id="timing"></div>
+  </section>
+  <section class="pane">
+    <h2>စာကြောင်းများ</h2>
+    <ol id="lines"></ol>
+    <h2>စာသား</h2>
+    <textarea id="text" rows="14" readonly placeholder="OCR ရလာဒ် ဒီနေရာမှာ ပေါ်ပါမယ်"></textarea>
+  </section>
+</main>
+
+<footer>GT-10 (Python): CER 0.333% · line EMR 90.12% · single-column pages အတွက်ပါ</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
