@@ -53,9 +53,15 @@ eq("recWidth cap", recWidth(4000, 40), 1280);
   eq("ctc limit", ctcDecode(logits, 6, 3, chars, 3).text, "a");
 }
 
-// batchGroups: sorted by width, bucket /16, original indices preserved
+// batchGroups: sorted by width, bucket /16, original indices preserved;
+// widths within ratio 1.25 of the narrowest line only (huge white pad
+// truncates short headers), so 500 and 900 must not share a batch.
 eq("batchGroups", batchGroups([900, 100, 500, 120], 2),
-   [{ idx: [1, 3], bucketW: 128 }, { idx: [2, 0], bucketW: 912 }]);
+   [{ idx: [1, 3], bucketW: 128 }, { idx: [2], bucketW: 512 },
+    { idx: [0], bucketW: 912 }]);
+eq("batchGroups header+body", batchGroups([220, 44, 760, 776, 788]),
+   [{ idx: [1], bucketW: 48 }, { idx: [0], bucketW: 224 },
+    { idx: [2, 3, 4], bucketW: 800 }]);
 eq("batchGroups empty", batchGroups([]), []);
 
 // decodeBatch: row slicing + per-row frame limit (pad frames ignored)

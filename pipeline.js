@@ -113,22 +113,36 @@ export function ctcDecode(logits, T, C, chars, frameLimit = T) {
 }
 
 /**
- * Group line indices into recognition batches sorted by width, so right
- * padding to the bucket width (max width rounded up to /16) stays small.
- * Returns [{idx:[original indices], bucketW}]. Right-pad + frame-limit
- * truncation was accuracy-neutral in the Python rpadtrunc test.
+ * Group line indices into recognition batches sorted by width. A batch
+ * only holds lines whose widths are within MAX_WIDTH_RATIO of the
+ * narrowest line in it: RecLite is NOT white-pad invariant, and padding
+ * a short header (recW 220) to a body-line bucket (784) truncates its
+ * final characters and drops confidence (measured 2026-12-31: exact
+ * width conf 0.99-1.00, huge-pad batch 0.68-0.93, page numbers garbled).
+ * Ratio 1.25 keeps batch output ~identical to single exact-width
+ * (GT-10+samples: 2/334 lines differ vs 33/334 for fixed chunks of 8).
+ * Returns [{idx:[original indices], bucketW}], bucket = max width /16.
  */
+export const MAX_WIDTH_RATIO = 1.25;
 export function batchGroups(widths, maxBatch = 8) {
   const order = widths.map((w, i) => [w, i]).sort((a, b) => a[0] - b[0]);
   const groups = [];
-  for (let s = 0; s < order.length; s += maxBatch) {
-    const chunk = order.slice(s, s + maxBatch);
+  let chunk = [];
+  const flush = () => {
+    if (!chunk.length) return;
     const maxW = chunk[chunk.length - 1][0];
     groups.push({
       idx: chunk.map(([, i]) => i),
       bucketW: Math.ceil(maxW / 16) * 16,
     });
+    chunk = [];
+  };
+  for (const item of order) {
+    if (chunk.length >= maxBatch ||
+        (chunk.length && item[0] > chunk[0][0] * MAX_WIDTH_RATIO)) flush();
+    chunk.push(item);
   }
+  flush();
   return groups;
 }
 
