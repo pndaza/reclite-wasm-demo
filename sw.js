@@ -1,14 +1,21 @@
 // လိခိတ WASM Demo service worker.
 // Bump CACHE_VERSION whenever models or app files change, otherwise
 // returning visitors keep the old cached copy.
-const CACHE_VERSION = "likhita-v5";
+//
+// Cross-origin isolation (coi-serviceworker pattern): GitHub Pages cannot
+// send COOP/COEP headers, so we add them to responses here. That makes
+// self.crossOriginIsolated true after one reload, which unlocks
+// SharedArrayBuffer and therefore multi-threaded onnxruntime-web WASM.
+// COEP credentialless (not require-corp) lets the jsdelivr CDN script/wasm
+// load without CORP headers.
+const CACHE_VERSION = "likhita-v6";
 
 const PRECACHE = [
   "./",
   "index.html",
-  "style.css?v=8",
-  "app.js?v=8",
-  "pipeline.js?v=8",
+  "style.css?v=9",
+  "app.js?v=9",
+  "pipeline.js?v=9",
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",
@@ -18,6 +25,19 @@ const PRECACHE = [
   "models/rec.onnx",
   "models/charset.json",
 ];
+
+function withIsolationHeaders(res) {
+  if (!res || res.type === "opaque" || res.status === 0) return res;
+  const headers = new Headers(res.headers);
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Embedder-Policy", "credentialless");
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+}
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -40,7 +60,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
   const sameOrigin = url.origin === self.location.origin;
-  // onnxruntime-web CDN: ort.min.js plus the .wasm files it loads
+  // onnxruntime-web CDN: ort.all.min.js plus the .wasm files it loads
   // dynamically at runtime — cache-first after the first online visit.
   const ortCdn = url.hostname === "cdn.jsdelivr.net" &&
     url.pathname.includes("onnxruntime-web");
@@ -48,16 +68,17 @@ self.addEventListener("fetch", (e) => {
 
   e.respondWith(
     caches.match(e.request, { ignoreSearch: false }).then((hit) => {
-      if (hit) return hit;
+      if (hit) return withIsolationHeaders(hit);
       return fetch(e.request).then((res) => {
         if (res.ok || res.type === "opaque") {
           const copy = res.clone();
           caches.open(CACHE_VERSION).then((c) => c.put(e.request, copy));
         }
-        return res;
+        return withIsolationHeaders(res);
       }).catch(() => {
         // Offline navigation fallback to the cached app shell.
-        if (e.request.mode === "navigate") return caches.match("index.html");
+        if (e.request.mode === "navigate")
+          return caches.match("index.html").then(withIsolationHeaders);
         throw new Error("offline and not cached: " + e.request.url);
       });
     })

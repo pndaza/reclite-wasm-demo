@@ -53,9 +53,9 @@ eq("recWidth cap", recWidth(4000, 40), 1280);
   eq("ctc limit", ctcDecode(logits, 6, 3, chars, 3).text, "a");
 }
 
-// batchGroups: sorted by width, bucket /32, original indices preserved
+// batchGroups: sorted by width, bucket /16, original indices preserved
 eq("batchGroups", batchGroups([900, 100, 500, 120], 2),
-   [{ idx: [1, 3], bucketW: 128 }, { idx: [2, 0], bucketW: 928 }]);
+   [{ idx: [1, 3], bucketW: 128 }, { idx: [2, 0], bucketW: 912 }]);
 eq("batchGroups empty", batchGroups([]), []);
 
 // decodeBatch: row slicing + per-row frame limit (pad frames ignored)

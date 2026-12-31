@@ -1,9 +1,9 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=8";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $("status").textContent = m; };
 
-let detSession, recSession, chars, bitmap = null, recEP = "wasm", recBatches = 0;
+let detSession, recSession, chars, bitmap = null, recEP = "wasm", recBatches = 0, webgpuError = "";
 
 // WASM EP; numThreads > 1 needs COOP/COEP headers (crossOriginIsolated),
 // otherwise onnxruntime-web falls back to a single thread automatically.
@@ -20,7 +20,12 @@ async function createRecSession() {
       });
       recEP = "webgpu";
       return sess;
-    } catch (e) { /* fall through to WASM */ }
+    } catch (e) {
+      webgpuError = String(e && e.message || e).slice(0, 120);
+      console.warn("WebGPU recognizer unavailable, using WASM:", e);
+    }
+  } else {
+    webgpuError = !navigator.gpu ? "navigator.gpu missing" : "ort webgpu EP missing";
   }
   recEP = "wasm";
   return ort.InferenceSession.create("models/rec.onnx", {
@@ -141,6 +146,8 @@ async function recognizeBatch(bmp, boxes) {
     } catch (e) {
       if (recEP === "webgpu") {
         // Session created but run failed: fall back to WASM and retry once.
+        webgpuError = "run: " + String(e && e.message || e).slice(0, 120);
+        console.warn("WebGPU run failed, using WASM:", e);
         recEP = "wasm";
         recSession = await ort.InferenceSession.create("models/rec.onnx", {
           executionProviders: ["wasm"], graphOptimizationLevel: "all",
@@ -258,6 +265,15 @@ loadModels().catch((e) => status("model load မရပါ: " + e.message));
 if ("serviceWorker" in navigator &&
     (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("sw.js")
-    .then(() => { if (!bitmap) status("အဆင်သင့် · offline သုံးနိုင်ပါပြီ"); })
+    .then(async (reg) => {
+      if (!bitmap) status("အဆင်သင့် · offline သုံးနိုင်ပါပြီ");
+      // COOP/COEP headers injected by the SW only isolate the page on a
+      // navigation the SW controls: reload once to gain multi-threading.
+      if (!self.crossOriginIsolated && navigator.serviceWorker.controller &&
+          !sessionStorage.getItem("coi-reloaded")) {
+        sessionStorage.setItem("coi-reloaded", "1");
+        location.reload();
+      }
+    })
     .catch(() => {});
 }

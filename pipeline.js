@@ -114,7 +114,7 @@ export function ctcDecode(logits, T, C, chars, frameLimit = T) {
 
 /**
  * Group line indices into recognition batches sorted by width, so right
- * padding to the bucket width (max width rounded up to /32) stays small.
+ * padding to the bucket width (max width rounded up to /16) stays small.
  * Returns [{idx:[original indices], bucketW}]. Right-pad + frame-limit
  * truncation was accuracy-neutral in the Python rpadtrunc test.
  */
@@ -126,7 +126,7 @@ export function batchGroups(widths, maxBatch = 8) {
     const maxW = chunk[chunk.length - 1][0];
     groups.push({
       idx: chunk.map(([, i]) => i),
-      bucketW: Math.ceil(maxW / 32) * 32,
+      bucketW: Math.ceil(maxW / 16) * 16,
     });
   }
   return groups;
