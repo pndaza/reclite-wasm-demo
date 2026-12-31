@@ -1,4 +1,4 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=10";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=11";
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $("status").textContent = m; };
@@ -219,7 +219,6 @@ async function setImage(blob) {
   $("timing").textContent = `${bitmap.width}×${bitmap.height}px`;
   $("run").disabled = !detSession;
   $("clear").disabled = false;
-  if (detSession) runOcr();
 }
 
 function clearAll() {
