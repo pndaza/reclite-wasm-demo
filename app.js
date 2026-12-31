@@ -1,4 +1,4 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=14";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=15";
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $("status").textContent = m; };
@@ -35,11 +35,11 @@ async function createRecSession() {
 
 async function loadModels() {
   const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
-  [detSession, recSession, chars] = await Promise.all([
-    ort.InferenceSession.create("models/det.onnx", opts),
-    createRecSession(),
-    fetch("models/charset.json").then((r) => r.json()).then((j) => j.characters),
-  ]);
+  // Sequential session creation: parallel create() races ort initWasm()
+  // ("multiple calls to 'initWasm()' detected") and kills the WebGPU EP.
+  chars = await fetch("models/charset.json").then((r) => r.json()).then((j) => j.characters);
+  detSession = await ort.InferenceSession.create("models/det.onnx", opts);
+  recSession = await createRecSession();
   status(`အဆင်သင့် (rec: ${recEP}, threads: ${ort.env.wasm.numThreads})`);
   $("run").disabled = !bitmap;
 }
