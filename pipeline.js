@@ -111,3 +111,37 @@ export function ctcDecode(logits, T, C, chars, frameLimit = T) {
   }
   return { text, conf: confN ? confSum / confN : 0 };
 }
+
+/**
+ * Group line indices into recognition batches sorted by width, so right
+ * padding to the bucket width (max width rounded up to /32) stays small.
+ * Returns [{idx:[original indices], bucketW}]. Right-pad + frame-limit
+ * truncation was accuracy-neutral in the Python rpadtrunc test.
+ */
+export function batchGroups(widths, maxBatch = 8) {
+  const order = widths.map((w, i) => [w, i]).sort((a, b) => a[0] - b[0]);
+  const groups = [];
+  for (let s = 0; s < order.length; s += maxBatch) {
+    const chunk = order.slice(s, s + maxBatch);
+    const maxW = chunk[chunk.length - 1][0];
+    groups.push({
+      idx: chunk.map(([, i]) => i),
+      bucketW: Math.ceil(maxW / 32) * 32,
+    });
+  }
+  return groups;
+}
+
+/**
+ * Decode batched logits flat [B, T, C]; each row frame-limited to
+ * ceil(trueW/4) so right-padding frames never emit. Returns [{text,conf}]
+ * in batch row order.
+ */
+export function decodeBatch(logits, B, T, C, chars, trueWidths) {
+  const out = [];
+  for (let b = 0; b < B; b++) {
+    const row = logits.subarray(b * T * C, (b + 1) * T * C);
+    out.push(ctcDecode(row, T, C, chars, Math.ceil(trueWidths[b] / 4)));
+  }
+  return out;
+}

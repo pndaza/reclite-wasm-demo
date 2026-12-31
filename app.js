@@ -1,23 +1,41 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode } from "./pipeline.js?v=5";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $("status").textContent = m; };
 
-let detSession, recSession, chars, bitmap = null;
+let detSession, recSession, chars, bitmap = null, recEP = "wasm", recBatches = 0;
 
 // WASM EP; numThreads > 1 needs COOP/COEP headers (crossOriginIsolated),
 // otherwise onnxruntime-web falls back to a single thread automatically.
 ort.env.wasm.numThreads = self.crossOriginIsolated
   ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+ort.env.wasm.simd = true;
+
+async function createRecSession() {
+  // WebGPU first (ort.all bundle); det stays WASM (already ~39 ms).
+  if (navigator.gpu && ort.env.webgpu !== undefined) {
+    try {
+      const sess = await ort.InferenceSession.create("models/rec.onnx", {
+        executionProviders: ["webgpu"], graphOptimizationLevel: "all",
+      });
+      recEP = "webgpu";
+      return sess;
+    } catch (e) { /* fall through to WASM */ }
+  }
+  recEP = "wasm";
+  return ort.InferenceSession.create("models/rec.onnx", {
+    executionProviders: ["wasm"], graphOptimizationLevel: "all",
+  });
+}
 
 async function loadModels() {
   const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
   [detSession, recSession, chars] = await Promise.all([
     ort.InferenceSession.create("models/det.onnx", opts),
-    ort.InferenceSession.create("models/rec.onnx", opts),
+    createRecSession(),
     fetch("models/charset.json").then((r) => r.json()).then((j) => j.characters),
   ]);
-  status(`အဆင်သင့် (threads: ${ort.env.wasm.numThreads})`);
+  status(`အဆင်သင့် (rec: ${recEP}, threads: ${ort.env.wasm.numThreads})`);
   $("run").disabled = !bitmap;
 }
 
@@ -57,8 +75,8 @@ async function detect(bmp) {
   return { boxes, ms };
 }
 
-/** Recognizer: crop pad 4px, resize H=48 exact width, 1ch gray [-1,1]. */
-async function recognize(bmp, box) {
+/** Crop pad 4px, resize H=48 exact width, 1ch gray [-1,1]. Returns {input,w}. */
+function prepareCrop(bmp, box) {
   const pad = 4;
   const x0 = Math.max(0, Math.floor(box.x0) - pad);
   const y0 = Math.max(0, Math.floor(box.y0) - pad);
@@ -77,12 +95,66 @@ async function recognize(bmp, box) {
     const gray = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
     input[i] = gray / 127.5 - 1;
   }
+  return { input, w };
+}
+
+async function recognizeOne(crop) {
   const out = await recSession.run({
-    x: new ort.Tensor("float32", input, [1, 1, 48, w]),
+    x: new ort.Tensor("float32", crop.input, [1, 1, 48, crop.w]),
   });
   const o = out[Object.keys(out)[0]];
-  const dims = o.dims; // [1, T, 182]
-  return ctcDecode(o.data, dims[1], dims[2], chars, Math.ceil(w / 4));
+  return ctcDecode(o.data, o.dims[1], o.dims[2], chars, Math.ceil(crop.w / 4));
+}
+
+/**
+ * Batched recognition: crops sorted/grouped by width (<=8/batch), right
+ * padded with white (1.0) to bucket width, one run per batch, per-row
+ * frame limit ceil(trueW/4). Original order preserved. WebGPU run failure
+ * -> recreate WASM session and retry; batch failure -> single-line fallback.
+ */
+async function recognizeBatch(bmp, boxes) {
+  const crops = boxes.map((b) => prepareCrop(bmp, b));
+  const results = new Array(boxes.length);
+  const groups = batchGroups(crops.map((c) => c.w), 8);
+  recBatches = groups.length;
+  for (let gi = 0; gi < groups.length; gi++) {
+    const g = groups[gi];
+    status(`ဖတ်နေပါသည်… batch ${gi + 1}/${groups.length}`);
+    const B = g.idx.length, W = g.bucketW;
+    const runBatch = async () => {
+      const input = new Float32Array(B * 48 * W).fill(1.0); // white pad
+      g.idx.forEach((ci, row) => {
+        const c = crops[ci];
+        for (let y = 0; y < 48; y++)
+          input.set(c.input.subarray(y * c.w, (y + 1) * c.w), (row * 48 + y) * W);
+      });
+      const out = await recSession.run({
+        x: new ort.Tensor("float32", input, [B, 1, 48, W]),
+      });
+      const o = out[Object.keys(out)[0]]; // [B, T, 182]
+      return decodeBatch(o.data, B, o.dims[1], o.dims[2], chars,
+        g.idx.map((ci) => crops[ci].w));
+    };
+    try {
+      const rows = await runBatch();
+      g.idx.forEach((ci, row) => { results[ci] = rows[row]; });
+    } catch (e) {
+      if (recEP === "webgpu") {
+        // Session created but run failed: fall back to WASM and retry once.
+        recEP = "wasm";
+        recSession = await ort.InferenceSession.create("models/rec.onnx", {
+          executionProviders: ["wasm"], graphOptimizationLevel: "all",
+        });
+        try {
+          const rows = await runBatch();
+          g.idx.forEach((ci, row) => { results[ci] = rows[row]; });
+          continue;
+        } catch (e2) { /* single fallback below */ }
+      }
+      for (const ci of g.idx) results[ci] = await recognizeOne(crops[ci]);
+    }
+  }
+  return results;
 }
 
 async function runOcr() {
@@ -91,16 +163,13 @@ async function runOcr() {
   status("စာကြောင်းခွဲနေပါသည်…");
   const t0 = performance.now();
   const { boxes, ms: detMs } = await detect(bitmap);
-  const lines = [];
   const t1 = performance.now();
-  for (let i = 0; i < boxes.length; i++) {
-    status(`ဖတ်နေပါသည်… ${i + 1}/${boxes.length}`);
-    lines.push({ box: boxes[i], ...(await recognize(bitmap, boxes[i])) });
-  }
+  const rec = await recognizeBatch(bitmap, boxes);
+  const lines = boxes.map((box, i) => ({ box, ...rec[i] }));
   const recMs = performance.now() - t1;
   render(lines);
   $("timing").textContent =
-    `det ${detMs.toFixed(0)} ms · rec ${recMs.toFixed(0)} ms (${boxes.length} lines) · ` +
+    `det ${detMs.toFixed(0)} ms · rec ${recMs.toFixed(0)} ms (${boxes.length} lines, ${recBatches} batches, ${recEP}) · ` +
     `total ${(performance.now() - t0).toFixed(0)} ms`;
   status("ပြီးပါပြီ");
   $("run").disabled = false;

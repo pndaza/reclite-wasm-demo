@@ -1,14 +1,14 @@
 // လိခိတ WASM Demo service worker.
 // Bump CACHE_VERSION whenever models or app files change, otherwise
 // returning visitors keep the old cached copy.
-const CACHE_VERSION = "likhita-v2";
+const CACHE_VERSION = "likhita-v3";
 
 const PRECACHE = [
   "./",
   "index.html",
-  "style.css?v=5",
-  "app.js?v=5",
-  "pipeline.js?v=5",
+  "style.css?v=6",
+  "app.js?v=6",
+  "pipeline.js?v=6",
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",

@@ -2,7 +2,7 @@
 // Run: node test_pipeline.mjs [det_out.bin h w]  — optional comparison
 // against a raw detector output dumped by Python.
 import { readFileSync } from "node:fs";
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode } from "./pipeline.js";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js";
 
 let fail = 0;
 const eq = (name, got, want) => {
@@ -51,6 +51,25 @@ eq("recWidth cap", recWidth(4000, 40), 1280);
   eq("ctc", ctcDecode(logits, 6, 3, chars).text, "aab");
   eq("ctc conf~1", ctcDecode(logits, 6, 3, chars).conf > 0.99, true);
   eq("ctc limit", ctcDecode(logits, 6, 3, chars, 3).text, "a");
+}
+
+// batchGroups: sorted by width, bucket /32, original indices preserved
+eq("batchGroups", batchGroups([900, 100, 500, 120], 2),
+   [{ idx: [1, 3], bucketW: 128 }, { idx: [2, 0], bucketW: 928 }]);
+eq("batchGroups empty", batchGroups([]), []);
+
+// decodeBatch: row slicing + per-row frame limit (pad frames ignored)
+{
+  const chars = ["<blank>", "a", "b"];
+  const B = 2, T = 4, C = 3;
+  const logits = new Float32Array(B * T * C).fill(-5);
+  const set = (b, t, tok) => { logits[(b * T + t) * C + tok] = 5; };
+  // row0 trueW=8 -> limit 2 frames: a b | a a (pad, ignored)
+  set(0, 0, 1); set(0, 1, 2); set(0, 2, 1); set(0, 3, 1);
+  // row1 trueW=16 -> limit 4: b b blank a
+  set(1, 0, 2); set(1, 1, 2); set(1, 2, 0); set(1, 3, 1);
+  eq("decodeBatch", decodeBatch(logits, B, T, C, chars, [8, 16]).map((r) => r.text),
+     ["ab", "ba"]);
 }
 
 // optional: compare against Python-dumped detector output
