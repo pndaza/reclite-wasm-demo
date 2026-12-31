@@ -8,14 +8,14 @@
 // SharedArrayBuffer and therefore multi-threaded onnxruntime-web WASM.
 // COEP credentialless (not require-corp) lets the jsdelivr CDN script/wasm
 // load without CORP headers.
-const CACHE_VERSION = "likhita-v12";
+const CACHE_VERSION = "likhita-v13";
 
 const PRECACHE = [
   "./",
   "index.html",
-  "style.css?v=15",
-  "app.js?v=15",
-  "pipeline.js?v=15",
+  "style.css?v=16",
+  "app.js?v=16",
+  "pipeline.js?v=16",
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",
