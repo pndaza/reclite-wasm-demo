@@ -5,7 +5,9 @@ detection ရော recognition ရော onnxruntime-web (WASM) နဲ့ စ�
 
 - **Detector**: Indra Tiny (`models/det.onnx`, 112 KB, Apache-2.0) —
   ink map, long side 1024, core + top/bottom distance decode
-- **Recognizer**: RecLite epoch 2 (`models/rec.onnx`, 8.4 MB, 2.16M params) —
+- **Recognizer**: RecLite epoch 2 (8.4 MB, 2.16M params) — Hugging Face
+  [pndaza/reclite-burmese-ocr](https://huggingface.co/pndaza/reclite-burmese-ocr)
+  ကနေ `model.onnx` + `charset.json` download လုပ်ပါတယ်။ Detector ပဲ repo ထဲမှာ ရှိပါတယ် —
   1-channel, H=48, exact width, 182-class CTC greedy
 - GT-10 (Python pipeline): CER 0.333%, line EMR 90.12%
 
@@ -28,8 +30,8 @@ Service worker (`sw.js`) က ပထမအကြိမ် online ဖွင့်�
 နောက်အကြိမ်တွေမှာ download မလိုဘဲ **offline** အလုပ်လုပ်ပြီး
 `manifest.webmanifest` ကြောင့် phone/desktop မှာ install လုပ်လို့လည်း ရပါတယ်။
 
-Model သို့မဟုတ် app file ပြောင်းရင် `sw.js` ထဲက `CACHE_VERSION`
-(`likhita-v1`) ကို တိုးပေးပါ — မတိုးရင် returning visitor တွေက
+Model (HF မှာ အသစ်တင်ရင် အပါအဝင်) သို့မဟုတ် app file ပြောင်းရင်
+`sw.js` ထဲက `CACHE_VERSION` ကို တိုးပေးပါ — မတိုးရင် returning visitor တွေက
 cache အဟောင်းပဲ ဆက်သုံးနေပါမယ်။
 
 ## Notes
@@ -53,7 +55,7 @@ cache အဟောင်းပဲ ဆက်သုံးနေပါမယ်။
 | `app.js` | model load, preprocess, OCR run, overlay render |
 | `pipeline.js` | pure logic: det decode, reading order, CTC decode |
 | `test_pipeline.mjs` | Node test (`node test_pipeline.mjs`) |
-| `models/` | det.onnx, rec.onnx, charset.json (182 classes) |
+| `models/` | det.onnx ပဲ (recognizer + charset က Hugging Face က လာပါတယ်) |
 | `sample.png` | နမူနာ ၁ — Pali page (`pali_myanmar_01`, GT-10) |
 | `sample2.png` | နမူနာ ၂ — Myanmar page (`myanmar_02`, GT-10) |
 | `sw.js` / `manifest.webmanifest` | PWA service worker + manifest (offline cache) |

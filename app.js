@@ -1,4 +1,11 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=17";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=18";
+
+// Recognizer + charset come from Hugging Face (single source of truth;
+// detector stays local). SW cache-first makes repeat visits offline —
+// bump CACHE_VERSION in sw.js to pick up a new HF model.
+const HF_BASE = "https://huggingface.co/pndaza/reclite-burmese-ocr/resolve/main";
+const REC_MODEL_URL = `${HF_BASE}/model.onnx`;
+const CHARSET_URL = `${HF_BASE}/charset.json`;
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $("status").textContent = m; };
@@ -15,7 +22,7 @@ async function createRecSession() {
   // WebGPU first (ort.all bundle); det stays WASM (already ~39 ms).
   if (navigator.gpu && ort.env.webgpu !== undefined) {
     try {
-      const sess = await ort.InferenceSession.create("models/rec.onnx", {
+      const sess = await ort.InferenceSession.create(REC_MODEL_URL, {
         executionProviders: ["webgpu"], graphOptimizationLevel: "all",
       });
       recEP = "webgpu";
@@ -28,7 +35,7 @@ async function createRecSession() {
     webgpuError = !navigator.gpu ? "navigator.gpu missing" : "ort webgpu EP missing";
   }
   recEP = "wasm";
-  return ort.InferenceSession.create("models/rec.onnx", {
+  return ort.InferenceSession.create(REC_MODEL_URL, {
     executionProviders: ["wasm"], graphOptimizationLevel: "all",
   });
 }
@@ -37,7 +44,11 @@ async function loadModels() {
   const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
   // Sequential session creation: parallel create() races ort initWasm()
   // ("multiple calls to 'initWasm()' detected") and kills the WebGPU EP.
-  chars = await fetch("models/charset.json").then((r) => r.json()).then((j) => j.characters);
+  status("Hugging Face ကနေ model download လုပ်နေပါသည်…");
+  chars = await fetch(CHARSET_URL).then((r) => {
+    if (!r.ok) throw new Error(`charset HTTP ${r.status}`);
+    return r.json();
+  }).then((j) => j.characters);
   detSession = await ort.InferenceSession.create("models/det.onnx", opts);
   recSession = await createRecSession();
   status(`အဆင်သင့် (rec: ${recEP}, threads: ${ort.env.wasm.numThreads})`);
@@ -149,7 +160,7 @@ async function recognizeBatch(bmp, boxes) {
         webgpuError = "run: " + String(e && e.message || e).slice(0, 120);
         console.warn("WebGPU run failed, using WASM:", e);
         recEP = "wasm";
-        recSession = await ort.InferenceSession.create("models/rec.onnx", {
+        recSession = await ort.InferenceSession.create(REC_MODEL_URL, {
           executionProviders: ["wasm"], graphOptimizationLevel: "all",
         });
         try {
@@ -259,7 +270,7 @@ drop.ondrop = (e) => {
   if (f) setImage(f);
 };
 
-loadModels().catch((e) => status("model load မရပါ: " + e.message));
+loadModels().catch((e) => status("model load မရပါ (Hugging Face connection စစ်ပါ): " + e.message));
 
 // PWA: cache models + app shell for offline use after the first visit.
 if ("serviceWorker" in navigator &&

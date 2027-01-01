@@ -8,22 +8,29 @@
 // SharedArrayBuffer and therefore multi-threaded onnxruntime-web WASM.
 // COEP credentialless (not require-corp) lets the jsdelivr CDN script/wasm
 // load without CORP headers.
-const CACHE_VERSION = "likhita-v14";
+const CACHE_VERSION = "likhita-v15";
 
 const PRECACHE = [
   "./",
   "index.html",
-  "style.css?v=17",
-  "app.js?v=17",
-  "pipeline.js?v=17",
+  "style.css?v=18",
+  "app.js?v=18",
+  "pipeline.js?v=18",
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",
   "sample.png",
   "sample2.png",
   "models/det.onnx",
-  "models/rec.onnx",
-  "models/charset.json",
+];
+
+// Recognizer + charset from Hugging Face. Precache best-effort (a HF
+// outage must not fail SW install); runtime cache-first below also
+// stores them on first real fetch. Bump CACHE_VERSION to pick up a
+// new model pushed to HF main.
+const HF_PRECACHE = [
+  "https://huggingface.co/pndaza/reclite-burmese-ocr/resolve/main/model.onnx",
+  "https://huggingface.co/pndaza/reclite-burmese-ocr/resolve/main/charset.json",
 ];
 
 function withIsolationHeaders(res) {
@@ -42,7 +49,15 @@ function withIsolationHeaders(res) {
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE_VERSION)
-      .then((c) => c.addAll(PRECACHE))
+      .then(async (c) => {
+        await c.addAll(PRECACHE);
+        // HF resolve redirects to a CDN; fetch CORS and put under the
+        // resolve URL so app requests match. Failures are non-fatal.
+        await Promise.allSettled(HF_PRECACHE.map(async (u) => {
+          const res = await fetch(u, { mode: "cors" });
+          if (res.ok) await c.put(u, res);
+        }));
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -64,7 +79,9 @@ self.addEventListener("fetch", (e) => {
   // dynamically at runtime — cache-first after the first online visit.
   const ortCdn = url.hostname === "cdn.jsdelivr.net" &&
     url.pathname.includes("onnxruntime-web");
-  if (!sameOrigin && !ortCdn) return;
+  const hfModel = url.hostname === "huggingface.co" &&
+    url.pathname.startsWith("/pndaza/reclite-burmese-ocr/resolve/");
+  if (!sameOrigin && !ortCdn && !hfModel) return;
 
   e.respondWith(
     caches.match(e.request, { ignoreSearch: false }).then((hit) => {
@@ -72,7 +89,9 @@ self.addEventListener("fetch", (e) => {
       return fetch(e.request).then((res) => {
         if (res.ok || res.type === "opaque") {
           const copy = res.clone();
-          caches.open(CACHE_VERSION).then((c) => c.put(e.request, copy));
+          caches.open(CACHE_VERSION)
+            .then((c) => c.put(e.request, copy))
+            .catch(() => {}); // redirected/opaque put can fail; non-fatal
         }
         return withIsolationHeaders(res);
       }).catch(() => {
