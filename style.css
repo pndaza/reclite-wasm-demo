@@ -33,7 +33,7 @@ main { display:grid; grid-template-columns:1.2fr 1fr; align-items:stretch;
 #overlay { position:absolute; inset:0; }
 .box { position:absolute; border:1.5px solid var(--ok); border-radius:2px; cursor:pointer; }
 .box:hover, .box.sel { border-color:var(--accent); background:rgba(79,156,249,.15); }
-.box i { position:absolute; left:-1px; top:-1px; background:var(--ok); color:#fff;
+.box i { position:absolute; right:calc(100% + 3px); top:-1px; background:var(--ok); color:#fff;
   font:10px/1.4 system-ui; font-style:normal; padding:0 4px; border-radius:2px; }
 #timing { color:var(--muted); margin-top:10px; font-variant-numeric:tabular-nums; }
 #lines { margin:0; padding-left:26px; flex:1 1 0; min-height:0; overflow:auto; }

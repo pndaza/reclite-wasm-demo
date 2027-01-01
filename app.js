@@ -1,4 +1,4 @@
-import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=18";
+import { detInputSize, decodeDet, readingOrder, recWidth, ctcDecode, batchGroups, decodeBatch } from "./pipeline.js?v=19";
 
 // Recognizer + charset come from Hugging Face (single source of truth;
 // detector stays local). SW cache-first makes repeat visits offline —
