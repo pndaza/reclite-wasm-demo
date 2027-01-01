@@ -8,7 +8,7 @@
 // SharedArrayBuffer and therefore multi-threaded onnxruntime-web WASM.
 // COEP credentialless (not require-corp) lets the jsdelivr CDN script/wasm
 // load without CORP headers.
-const CACHE_VERSION = "likhita-v16";
+const CACHE_VERSION = "likhita-v17";
 
 const PRECACHE = [
   "./",
@@ -24,14 +24,9 @@ const PRECACHE = [
   "models/det.onnx",
 ];
 
-// Recognizer + charset from Hugging Face. Precache best-effort (a HF
-// outage must not fail SW install); runtime cache-first below also
-// stores them on first real fetch. Bump CACHE_VERSION to pick up a
-// new model pushed to HF main.
-const HF_PRECACHE = [
-  "https://huggingface.co/pndaza/reclite-burmese-ocr/resolve/main/model.onnx",
-  "https://huggingface.co/pndaza/reclite-burmese-ocr/resolve/main/charset.json",
-];
+// Recognizer + charset load from Hugging Face in app.js; the runtime
+// cache-first handler below stores that fetch, so no precache here
+// (precaching raced the ORT fetch and downloaded model.onnx twice).
 
 function withIsolationHeaders(res) {
   if (!res || res.type === "opaque" || res.status === 0) return res;
@@ -51,12 +46,6 @@ self.addEventListener("install", (e) => {
     caches.open(CACHE_VERSION)
       .then(async (c) => {
         await c.addAll(PRECACHE);
-        // HF resolve redirects to a CDN; fetch CORS and put under the
-        // resolve URL so app requests match. Failures are non-fatal.
-        await Promise.allSettled(HF_PRECACHE.map(async (u) => {
-          const res = await fetch(u, { mode: "cors" });
-          if (res.ok) await c.put(u, res);
-        }));
       })
       .then(() => self.skipWaiting())
   );
